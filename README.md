@@ -1,16 +1,34 @@
-# React + Vite
+# SkillMatch — Two-Sided Job Matching System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Monorepo untuk sistem rekomendasi pekerjaan dua arah berbasis Field-Weighted TF-IDF.
 
-Currently, two official plugins are available:
+```
+skillmatch/
+├── frontend/      React + Vite + Tailwind
+└── backend/       FastAPI + SQLAlchemy + PostgreSQL
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Cara Menjalankan
 
-## React Compiler
+### Backend
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+pip install -r requirements.txt
+cp .env.example .env          # isi DATABASE_URL dan SECRET_KEY
+alembic upgrade head
+uvicorn app.main:app --reload
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Frontend
+```bash
+cd frontend
+npm install
+cp .env.example .env          # isi VITE_API_URL=http://localhost:8000/api/v1
+npm run dev
+```
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Docs
+- Backend API: http://localhost:8000/docs
+- Frontend: http://localhost:5173

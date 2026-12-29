@@ -1,0 +1,32 @@
+# Web framework
+fastapi==0.115.14
+uvicorn[standard]==0.34.3
+
+# Data validation
+pydantic==2.11.7
+pydantic-settings==2.9.1
+email-validator==2.2.0
+
+# ORM & database
+sqlalchemy==2.0.40
+alembic==1.16.1
+psycopg2-binary==2.9.10
+
+# Recommendation engine
+scikit-learn==1.6.1
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.3.1
+
+# Auth
+passlib[bcrypt]==1.7.4
+python-jose[cryptography]==3.5.0
+python-multipart==0.0.20
+
+# Testing
+pytest==8.4.1
+pytest-asyncio==0.26.0
+httpx==0.28.1
+
+# Quality
+ruff==0.11.13
