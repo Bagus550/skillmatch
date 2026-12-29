@@ -1,48 +1,51 @@
-# Python
+# ── Python ──────────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *.pyo
-*.pyd
 .Python
 *.egg-info/
-dist/
-build/
-.eggs/
 *.egg
 
 # Virtual environments
+backend/.venv/
 .venv/
 venv/
 env/
 
-# Environment files — NEVER commit real secrets
+# Environment — NEVER commit real secrets
 .env
 !.env.example
+backend/.env
+!backend/.env.example
 
 # pytest / coverage
 .pytest_cache/
+backend/.pytest_cache/
 .coverage
 htmlcov/
 
-# Node / frontend
-node_modules/
+# Test artifacts
+backend/test_skillmatch.db
+backend/run_tests.py
+backend/run_integration_tests.py
+check_build.py
+
+# SQLite dev database
+backend/*.db
+
+# ── Node / Frontend ──────────────────────────────────────────────────────────
+frontend/node_modules/
 frontend/dist/
 frontend/.env
 !frontend/.env.example
 
-# IDE
+# ── IDE ──────────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# OS
+# ── OS ───────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
-
-# Database
-*.db
-*.sqlite3
-
-# Alembic — keep versions, ignore __pycache__
-backend/alembic/versions/__pycache__/
+node_modules

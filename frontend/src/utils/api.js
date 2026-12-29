@@ -1,72 +1,58 @@
 /**
- * API service layer — prepared for future FastAPI backend integration.
- * Currently returns mock data. Swap BASE_URL and remove mock returns
- * once the backend is running.
+ * API service layer — connects to the FastAPI backend.
  *
  * Base URL is read from the Vite env variable VITE_API_URL.
- * Fallback: http://localhost:8000/api/v1
+ * Falls back to /api/v1 (relative) so the same build works behind a
+ * reverse-proxy where frontend and backend share the same host.
  */
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+const BASE_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 
-/**
- * Generic fetch wrapper with consistent error handling.
- * @param {string} path   - Relative path, e.g. "/jobs"
- * @param {RequestInit} [options]
- * @returns {Promise<any>}
- */
 async function apiFetch(path, options = {}) {
   const url = `${BASE_URL}${path}`;
   const res = await fetch(url, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers ?? {}),
-    },
+    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
     ...options,
   });
-
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`API error ${res.status}: ${body}`);
+    throw new Error(`API ${res.status}: ${body || res.statusText}`);
   }
-
   return res.json();
 }
 
 // ---------------------------------------------------------------------------
-// Matching endpoints
+// Matching
 // ---------------------------------------------------------------------------
 
 /**
- * Candidate-to-Job: request ranked job recommendations for a candidate profile.
- * @param {{ skills: string[], position: string, location: string, experience: string, education: string }} profile
- * @param {{ topK?: number }} [options]
+ * Candidate-to-Job stateless match.
+ * @param {{ skills: string[], position: string, experience: string, location: string, education: string, top_k?: number }} payload
  */
-export async function getJobRecommendations(profile, { topK = 10 } = {}) {
-  return apiFetch(`/matching/candidate/jobs?top_k=${topK}`, {
+export async function getJobRecommendations(payload) {
+  return apiFetch("/matching/candidate/jobs", {
     method: "POST",
-    body: JSON.stringify(profile),
+    body: JSON.stringify({ top_k: 10, ...payload }),
   });
 }
 
 /**
- * Job-to-Candidate: request ranked candidate recommendations for a job requirement.
- * @param {string} jobId
- * @param {{ topK?: number }} [options]
+ * Job-to-Candidate: ranked candidates for a stored job.
+ * @param {number} jobId
+ * @param {number} topK
  */
-export async function getCandidateRecommendations(jobId, { topK = 10 } = {}) {
+export async function getCandidateRecommendations(jobId, topK = 10) {
   return apiFetch(`/matching/jobs/${jobId}/candidates?top_k=${topK}`);
 }
 
 /**
- * Run a matching query for a manually entered job requirement (Company Mode).
- * @param {{ title: string, description: string, skills: string[], experience: string, education: string, location?: string }} requirement
- * @param {{ topK?: number }} [options]
+ * Company Mode: stateless job requirement → ranked candidates.
+ * @param {{ title: string, description?: string, skills: string[], experience?: string, education?: string, location?: string, top_k?: number }} payload
  */
-export async function matchRequirementToCandidates(requirement, { topK = 10 } = {}) {
-  return apiFetch(`/matching/requirement/candidates?top_k=${topK}`, {
+export async function matchRequirementToCandidates(payload) {
+  return apiFetch("/matching/requirement/candidates", {
     method: "POST",
-    body: JSON.stringify(requirement),
+    body: JSON.stringify({ top_k: 10, ...payload }),
   });
 }
 
@@ -74,7 +60,7 @@ export async function matchRequirementToCandidates(requirement, { topK = 10 } = 
 // Jobs
 // ---------------------------------------------------------------------------
 
-/** @param {{ page?: number, limit?: number, industry?: string, location?: string }} [params] */
+/** @param {{ page?: number, limit?: number, industry?: string, location?: string }} params */
 export async function getJobs(params = {}) {
   const qs = new URLSearchParams(
     Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")),
@@ -82,43 +68,49 @@ export async function getJobs(params = {}) {
   return apiFetch(`/jobs${qs ? "?" + qs : ""}`);
 }
 
-/** @param {string} jobId */
+/** @param {number} jobId */
 export async function getJobById(jobId) {
   return apiFetch(`/jobs/${jobId}`);
 }
 
 // ---------------------------------------------------------------------------
-// Evaluation
+// Auth
 // ---------------------------------------------------------------------------
 
-/**
- * Trigger evaluation pipeline on the backend.
- * @param {{ direction: "candidate_to_job" | "job_to_candidate", model: "proposed" | "baseline" }} params
- */
-export async function runEvaluation(params) {
-  return apiFetch("/evaluation/run", {
+export async function register(email, password, role = "candidate") {
+  return apiFetch("/auth/register", {
     method: "POST",
-    body: JSON.stringify(params),
+    body: JSON.stringify({ email, password, role }),
   });
 }
 
-/** Fetch the latest cached evaluation results. */
-export async function getEvaluationResults() {
-  return apiFetch("/evaluation/results");
+export async function login(email, password) {
+  return apiFetch("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
 }
 
 // ---------------------------------------------------------------------------
-// Candidates (authenticated, used by candidate's own session)
+// Candidate profile (authenticated)
 // ---------------------------------------------------------------------------
 
-export async function getCandidateProfile() {
-  return apiFetch("/candidates/me");
+export async function getCandidateProfile(token) {
+  return apiFetch("/candidates/me", { headers: { Authorization: `Bearer ${token}` } });
 }
 
-/** @param {object} profileData */
-export async function updateCandidateProfile(profileData) {
+export async function updateCandidateProfile(token, profileData) {
   return apiFetch("/candidates/me", {
     method: "PUT",
+    headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(profileData),
   });
+}
+
+// ---------------------------------------------------------------------------
+// Health check
+// ---------------------------------------------------------------------------
+
+export async function healthCheck() {
+  return apiFetch("/health".replace("/api/v1", ""));
 }
