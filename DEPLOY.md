@@ -65,7 +65,8 @@ APP_ENV=production
 > Ganti `PASSWORD` dengan password database dari langkah 3.
 > Ganti `YOURDOMAIN.com` dengan domain Anda.
 
-6. **Port**: `8000`.
+6. **Port**: Di tab **"General"** atau **"Ports"** Dokploy, isi **Container Port: `8000`**.
+   Jangan centang "Expose to internet" / jangan tambahkan port publik — backend hanya diakses internal oleh nginx frontend, bukan langsung dari luar.
 7. **Healthcheck**: `GET /health` (opsional, dianjurkan).
 8. Jangan tambahkan domain publik ke service ini — traffic hanya lewat frontend nginx.
 
