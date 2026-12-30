@@ -4,11 +4,10 @@ set -e
 echo "==> DATABASE_URL set: $([ -n "$DATABASE_URL" ] && echo YES || echo NO)"
 echo "==> APP_ENV: ${APP_ENV:-not set}"
 
-# ── 1. Wait for database ──────────────────────────────────────────────────────
 if [ -z "$DATABASE_URL" ]; then
-  echo "WARNING: DATABASE_URL is not set. Skipping DB wait, migration, and import."
+  echo "WARNING: DATABASE_URL not set. Skipping DB steps."
 else
-  echo "==> Waiting for database to be ready..."
+  echo "==> Waiting for database..."
   python - <<'PYEOF'
 import time, sys, os
 from sqlalchemy import create_engine, text
@@ -28,8 +27,7 @@ print('ERROR: Database not ready after 60s.')
 sys.exit(1)
 PYEOF
 
-  # ── 2. Stamp alembic if tables exist without version tracking ──────────────
-  echo "==> Checking Alembic state..."
+  echo "==> Stamping Alembic to head (safe if tables already exist)..."
   python - <<'PYEOF'
 import os, subprocess
 from sqlalchemy import create_engine, inspect, text
@@ -38,26 +36,34 @@ url = os.environ['DATABASE_URL']
 engine = create_engine(url)
 insp = inspect(engine)
 tables = insp.get_table_names()
-print(f'Existing tables: {tables}')
+print(f'Tables found: {sorted(tables)}')
 
-if 'users' in tables and 'alembic_version' not in tables:
-    print('Tables exist without alembic_version -- stamping head to skip initial migration.')
+# Check current alembic revision
+current_rev = None
+if 'alembic_version' in tables:
+    with engine.connect() as conn:
+        row = conn.execute(text('SELECT version_num FROM alembic_version')).fetchone()
+        current_rev = row[0] if row else None
+
+print(f'Current alembic revision: {current_rev}')
+
+if current_rev is None and 'users' in tables:
+    # Tables exist but no revision recorded — stamp so upgrade becomes no-op
+    print('Stamping head...')
     subprocess.run(['python', '-m', 'alembic', 'stamp', 'head'], check=True)
+    print('Stamped.')
 else:
-    print('Alembic state OK.')
+    print('Alembic state OK, proceeding to upgrade.')
 PYEOF
 
-  # ── 3. Run migrations ──────────────────────────────────────────────────────
   echo "==> Running Alembic upgrade head..."
   python -m alembic upgrade head
 
-  # ── 4. Import dataset (idempotent) ─────────────────────────────────────────
   echo "==> Importing dataset..."
   python scripts/import_dataset.py \
       --jobs /app/dataset/id-jobs-merged.xlsx \
       --candidates /app/dataset/synthetic_candidates.csv
 fi
 
-# ── 5. Start API server ────────────────────────────────────────────────────
 echo "==> Starting API server..."
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000
