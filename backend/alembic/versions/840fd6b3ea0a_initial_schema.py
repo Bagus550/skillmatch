@@ -18,14 +18,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Use get_bind to check dialect — SQLite already has tables from create_all in dev.
-    # On a fresh PostgreSQL (production), all tables are created here.
+    # Guard: if tables already exist (pre-Alembic deploy or SQLite dev),
+    # skip all DDL to avoid DuplicateTable errors.
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     existing = set(inspector.get_table_names())
 
-    if "users" in existing:
-        # Tables already exist (SQLite dev mode) — nothing to do.
+    if "users" in existing or "candidate_profiles" in existing:
         return
 
     # users

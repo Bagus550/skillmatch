@@ -27,7 +27,7 @@ print('ERROR: Database not ready after 60s.')
 sys.exit(1)
 PYEOF
 
-  echo "==> Stamping Alembic to head (safe if tables already exist)..."
+  echo "==> Checking Alembic state..."
   python - <<'PYEOF'
 import os, subprocess
 from sqlalchemy import create_engine, inspect, text
@@ -36,24 +36,24 @@ url = os.environ['DATABASE_URL']
 engine = create_engine(url)
 insp = inspect(engine)
 tables = insp.get_table_names()
-print(f'Tables found: {sorted(tables)}')
+print(f'Tables: {sorted(tables)}')
 
-# Check current alembic revision
-current_rev = None
+# If alembic_version exists but is empty, stamp head so upgrade head = no-op
 if 'alembic_version' in tables:
     with engine.connect() as conn:
         row = conn.execute(text('SELECT version_num FROM alembic_version')).fetchone()
-        current_rev = row[0] if row else None
-
-print(f'Current alembic revision: {current_rev}')
-
-if current_rev is None and 'users' in tables:
-    # Tables exist but no revision recorded — stamp so upgrade becomes no-op
-    print('Stamping head...')
+    rev = row[0] if row else None
+    print(f'Current revision: {rev}')
+    if rev is None:
+        print('Empty alembic_version — stamping head.')
+        subprocess.run(['python', '-m', 'alembic', 'stamp', 'head'], check=True)
+        print('Stamped.')
+elif 'users' in tables:
+    print('Tables exist without alembic_version — stamping head.')
     subprocess.run(['python', '-m', 'alembic', 'stamp', 'head'], check=True)
     print('Stamped.')
 else:
-    print('Alembic state OK, proceeding to upgrade.')
+    print('Fresh database — will run full migration.')
 PYEOF
 
   echo "==> Running Alembic upgrade head..."
