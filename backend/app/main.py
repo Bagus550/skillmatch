@@ -18,13 +18,25 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ── startup ──
-    # Alembic handles migrations in production (CMD in Dockerfile).
-    # For SQLite dev mode, create tables directly so `uvicorn app.main:app` just works.
     if settings.DATABASE_URL.startswith("sqlite"):
         from app.db.base import engine, Base
         import app.models  # noqa: F401
         Base.metadata.create_all(bind=engine)
         logger.info("SQLite tables ensured (dev mode).")
+
+    # Pre-fit the matching engine on startup so the first request is fast.
+    try:
+        from app.db.base import SessionLocal
+        from app.services.matching_service import _get_or_fit_engine
+        db = SessionLocal()
+        try:
+            _get_or_fit_engine(db)
+            logger.info("MatchingEngine pre-fitted on startup.")
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.warning("MatchingEngine pre-fit failed (non-fatal): %s", exc)
+
     logger.info("SkillMatch API started — ENV=%s", settings.APP_ENV)
     yield
     # ── shutdown ──

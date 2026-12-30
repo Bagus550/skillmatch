@@ -1,0 +1,9 @@
+# Force LF line endings for shell scripts (they break on CRLF in Linux containers)
+*.sh text eol=lf
+
+# Other text files — auto (platform default)
+*.py text=auto
+*.md text=auto
+*.json text=auto
+*.yml text=auto
+*.txt text=auto

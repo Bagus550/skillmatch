@@ -148,44 +148,70 @@ class MatchingEngine:
         self._is_fitted = True
 
     # ------------------------------------------------------------------
-    # Score one (candidate, job) pair
+    # Batch scoring: candidate against all pre-fitted job matrix rows
     # ------------------------------------------------------------------
 
-    def _score_match(self, cand: CandidateDoc, job: JobDoc) -> tuple[float, FieldScores]:
+    def _batch_score_candidate(
+        self, cand: CandidateDoc
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """
-        Compute weighted field similarity between a candidate and a job.
-        Returns (score_total, FieldScores).
+        Vectorise candidate fields and compute cosine similarity against all
+        pre-fitted job matrices in one pass per field.
+
+        Returns four arrays (skills_sims, position_sims, experience_sims, location_sims),
+        each of shape (n_jobs,).
         """
         if not self._is_fitted:
             raise RuntimeError("Call fit() before scoring.")
 
-        def sim(field: str, cand_text: str, job_text: str) -> float:
-            vec = self._vectorizers[field]
-            c_cleaned = clean(cand_text)
-            j_cleaned = clean(job_text)
-            c_vec = vec.transform([c_cleaned])
-            j_vec = vec.transform([j_cleaned])
-            from app.engine.scoring.similarity import cosine_similarity_sparse
-            return cosine_similarity_sparse(c_vec, j_vec)
+        field_map = {
+            "skills": clean(cand.skills_text),
+            "position": clean(cand.position_text),
+            "experience": clean(cand.experience_text),
+            "location": clean(cand.location_text),
+        }
 
-        s_skills = sim("skills", cand.skills_text, job.skills_text)
-        s_position = sim("position", cand.position_text, job.position_text)
-        s_experience = sim("experience", cand.experience_text, job.experience_text)
-        s_location = sim("location", cand.location_text, job.location_text)
+        sims: dict[str, np.ndarray] = {}
+        for f, text in field_map.items():
+            q_vec = self._vectorizers[f].transform([text])
+            sims[f] = batch_cosine_similarity(q_vec, self._job_matrices[f])
 
-        score_total = (
-            settings.WEIGHT_SKILLS * s_skills
-            + settings.WEIGHT_POSITION * s_position
-            + settings.WEIGHT_EXPERIENCE * s_experience
-            + settings.WEIGHT_LOCATION * s_location
-        )
+        return sims["skills"], sims["position"], sims["experience"], sims["location"]
 
-        return score_total, FieldScores(
-            skills=round(s_skills, 4),
-            position=round(s_position, 4),
-            experience=round(s_experience, 4),
-            location=round(s_location, 4),
-        )
+    def _batch_score_job(
+        self, job: JobDoc, cand_docs: list[CandidateDoc]
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Vectorise all candidate fields and compute cosine similarity against
+        a single job vector in one pass per field.
+
+        Returns four arrays of shape (n_candidates,).
+        """
+        if not self._is_fitted:
+            raise RuntimeError("Call fit() before scoring.")
+
+        from scipy.sparse import vstack
+
+        job_field_texts = {
+            "skills": clean(job.skills_text),
+            "position": clean(job.position_text),
+            "experience": clean(job.experience_text),
+            "location": clean(job.location_text),
+        }
+        cand_field_texts = {
+            "skills": [clean(c.skills_text) for c in cand_docs],
+            "position": [clean(c.position_text) for c in cand_docs],
+            "experience": [clean(c.experience_text) for c in cand_docs],
+            "location": [clean(c.location_text) for c in cand_docs],
+        }
+
+        sims: dict[str, np.ndarray] = {}
+        for f in _FIELDS:
+            job_vec = self._vectorizers[f].transform([job_field_texts[f]])
+            cand_matrix = self._vectorizers[f].transform(cand_field_texts[f])
+            sims[f] = batch_cosine_similarity(job_vec, cand_matrix)
+
+        return sims["skills"], sims["position"], sims["experience"], sims["location"]
 
     # ------------------------------------------------------------------
     # Skill overlap
@@ -222,7 +248,7 @@ class MatchingEngine:
         top_k: int = 10,
     ) -> list[MatchResult]:
         """
-        Rank active jobs for a candidate.
+        Rank active jobs for a candidate using batch vectorization.
         Returns sorted list (highest score first), length ≤ top_k.
         """
         t0 = time.perf_counter()
@@ -231,9 +257,51 @@ class MatchingEngine:
         if not active_jobs:
             return []
 
+        # Build temporary matrices for active jobs only (may differ from fitted corpus)
+        # Re-use the fitted vectorizers by transforming active job texts.
+        active_indices = [i for i, j in enumerate(jobs) if j.is_active]
+        n = len(active_jobs)
+
+        # Vectorise candidate once per field
+        cand_texts = {
+            "skills": clean(candidate.skills_text),
+            "position": clean(candidate.position_text),
+            "experience": clean(candidate.experience_text),
+            "location": clean(candidate.location_text),
+        }
+        job_texts = {
+            "skills": [clean(j.skills_text) for j in active_jobs],
+            "position": [clean(j.position_text) for j in active_jobs],
+            "experience": [clean(j.experience_text) for j in active_jobs],
+            "location": [clean(j.location_text) for j in active_jobs],
+        }
+
+        all_sims: dict[str, np.ndarray] = {}
+        for f in _FIELDS:
+            q_vec = self._vectorizers[f].transform([cand_texts[f]])
+            corpus_mat = self._vectorizers[f].transform(job_texts[f])
+            all_sims[f] = batch_cosine_similarity(q_vec, corpus_mat)
+
+        w = settings
+        scores = (
+            w.WEIGHT_SKILLS * all_sims["skills"]
+            + w.WEIGHT_POSITION * all_sims["position"]
+            + w.WEIGHT_EXPERIENCE * all_sims["experience"]
+            + w.WEIGHT_LOCATION * all_sims["location"]
+        )
+
+        # Get top-k indices sorted descending
+        if n <= top_k:
+            top_idx = np.argsort(scores)[::-1]
+        else:
+            top_idx = np.argpartition(scores, -top_k)[-top_k:]
+            top_idx = top_idx[np.argsort(scores[top_idx])[::-1]]
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+
         results: list[MatchResult] = []
-        for job in active_jobs:
-            score_total, field_scores = self._score_match(candidate, job)
+        for i in top_idx:
+            job = active_jobs[i]
             cand_skill_list = candidate.skills_text.split()
             matched, missing = self._compute_skill_overlap(cand_skill_list, job.required_skills)
             results.append(MatchResult(
@@ -243,19 +311,19 @@ class MatchingEngine:
                 location=job.location,
                 type_of_work=job.type_of_work,
                 industry_cluster=job.industry_cluster,
-                score_total=round(score_total, 4),
-                field_scores=field_scores,
+                score_total=round(float(scores[i]), 4),
+                field_scores=FieldScores(
+                    skills=round(float(all_sims["skills"][i]), 4),
+                    position=round(float(all_sims["position"][i]), 4),
+                    experience=round(float(all_sims["experience"][i]), 4),
+                    location=round(float(all_sims["location"][i]), 4),
+                ),
                 matched_skills=matched,
                 missing_skills=missing,
+                latency_ms=elapsed_ms,
             ))
 
-        results.sort(key=lambda r: r.score_total, reverse=True)
-        elapsed_ms = (time.perf_counter() - t0) * 1000
-
-        for r in results[:top_k]:
-            r.latency_ms = round(elapsed_ms, 2)
-
-        return results[:top_k]
+        return results
 
     # ------------------------------------------------------------------
     # Job-to-Candidate
@@ -268,28 +336,67 @@ class MatchingEngine:
         top_k: int = 10,
     ) -> list[MatchResult]:
         """
-        Rank candidates for a given job.
+        Rank candidates for a given job using batch vectorization.
         Returns sorted list (highest score first), length ≤ top_k.
         """
         t0 = time.perf_counter()
 
+        if not candidates:
+            return []
+
+        n = len(candidates)
+        job_texts = {
+            "skills": clean(job.skills_text),
+            "position": clean(job.position_text),
+            "experience": clean(job.experience_text),
+            "location": clean(job.location_text),
+        }
+        cand_texts = {
+            "skills": [clean(c.skills_text) for c in candidates],
+            "position": [clean(c.position_text) for c in candidates],
+            "experience": [clean(c.experience_text) for c in candidates],
+            "location": [clean(c.location_text) for c in candidates],
+        }
+
+        all_sims: dict[str, np.ndarray] = {}
+        for f in _FIELDS:
+            job_vec = self._vectorizers[f].transform([job_texts[f]])
+            cand_matrix = self._vectorizers[f].transform(cand_texts[f])
+            all_sims[f] = batch_cosine_similarity(job_vec, cand_matrix)
+
+        w = settings
+        scores = (
+            w.WEIGHT_SKILLS * all_sims["skills"]
+            + w.WEIGHT_POSITION * all_sims["position"]
+            + w.WEIGHT_EXPERIENCE * all_sims["experience"]
+            + w.WEIGHT_LOCATION * all_sims["location"]
+        )
+
+        if n <= top_k:
+            top_idx = np.argsort(scores)[::-1]
+        else:
+            top_idx = np.argpartition(scores, -top_k)[-top_k:]
+            top_idx = top_idx[np.argsort(scores[top_idx])[::-1]]
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+
         results: list[MatchResult] = []
-        for cand in candidates:
-            score_total, field_scores = self._score_match(cand, job)
+        for i in top_idx:
+            cand = candidates[i]
             cand_skill_list = cand.skills_text.split()
             matched, missing = self._compute_skill_overlap(cand_skill_list, job.required_skills)
             results.append(MatchResult(
                 candidate_id=cand.id,
-                score_total=round(score_total, 4),
-                field_scores=field_scores,
+                score_total=round(float(scores[i]), 4),
+                field_scores=FieldScores(
+                    skills=round(float(all_sims["skills"][i]), 4),
+                    position=round(float(all_sims["position"][i]), 4),
+                    experience=round(float(all_sims["experience"][i]), 4),
+                    location=round(float(all_sims["location"][i]), 4),
+                ),
                 matched_skills=matched,
                 missing_skills=missing,
+                latency_ms=elapsed_ms,
             ))
 
-        results.sort(key=lambda r: r.score_total, reverse=True)
-        elapsed_ms = (time.perf_counter() - t0) * 1000
-
-        for r in results[:top_k]:
-            r.latency_ms = round(elapsed_ms, 2)
-
-        return results[:top_k]
+        return results

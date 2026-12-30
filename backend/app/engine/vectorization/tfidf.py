@@ -50,7 +50,7 @@ def make_tfidf_vectorizer(**kwargs) -> TfidfVectorizer:
         sublinear_tf=True,
         norm="l2",
         min_df=1,
-        max_features=50_000,
+        max_features=20_000,
     )
     defaults.update(kwargs)
     return TfidfVectorizer(**defaults)

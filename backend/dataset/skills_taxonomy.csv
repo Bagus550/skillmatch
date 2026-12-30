@@ -1,0 +1,167 @@
+skill_name,category,industry_cluster,aliases
+Python,domain,IT,"py,python3,python 3"
+JavaScript,domain,IT,"js,ecmascript,es6"
+TypeScript,domain,IT,ts
+Java,domain,IT,"java se,java ee"
+C++,domain,IT,"cpp,c plus plus"
+C#,domain,IT,"csharp,c sharp"
+PHP,domain,IT,"php8,php7"
+Go,domain,IT,golang
+Dart,domain,IT,dart lang
+SQL,domain,IT,structured query language
+Node.js,domain,IT,"nodejs,node js,node"
+Express.js,domain,IT,"expressjs,express"
+React.js,domain,IT,"react,reactjs"
+Vue.js,domain,IT,"vue,vuejs,vue 3"
+Angular,domain,IT,angularjs
+Next.js,domain,IT,"nextjs,next"
+Laravel,domain,IT,laravel php
+CodeIgniter,domain,IT,"ci4,ci3,codeigniter 4"
+Django,domain,IT,django python
+Flask,domain,IT,flask python
+FastAPI,domain,IT,fast api
+Flutter,domain,IT,flutter sdk
+React Native,domain,IT,rn
+Kotlin,domain,IT,android kotlin
+Swift,domain,IT,ios swift
+HTML5,domain,IT,html
+CSS3,domain,IT,css
+Tailwind CSS,domain,IT,"tailwindcss,tailwind"
+Bootstrap,domain,IT,bootstrap 5
+MySQL,domain,IT,mariadb
+PostgreSQL,domain,IT,"postgres,psql"
+SQLite,domain,IT,sqlite3
+MongoDB,domain,IT,"mongo,nosql"
+Redis,domain,IT,redis cache
+REST API,domain,IT,"restful api,api development"
+GraphQL,domain,IT,gql
+Docker,domain,IT,"containerization,dockerfile"
+Kubernetes,domain,IT,k8s
+CI/CD,domain,IT,"github actions,gitlab ci,jenkins"
+Git,domain,IT,"github,gitlab,version control"
+Linux,domain,IT,"ubuntu,centos,fedora,unix"
+Amazon Web Services,domain,IT,aws
+Google Cloud Platform,domain,IT,gcp
+Microsoft Azure,domain,IT,azure
+Machine Learning,domain,IT,ml
+Deep Learning,domain,IT,dl
+NLP,domain,IT,"natural language processing,pemrosesan bahasa alami"
+TensorFlow,domain,IT,"tf,keras"
+PyTorch,domain,IT,torch
+Scikit-learn,domain,IT,sklearn
+Pandas,domain,IT,python pandas
+Apache Airflow,domain,IT,airflow
+Cybersecurity,domain,IT,"keamanan siber,infosec,penetration testing"
+UI/UX Design,domain,IT,"ui ux,user interface,user experience"
+Figma,domain,IT,figma design
+Agile,domain,IT,"scrum,kanban"
+QA Testing,domain,IT,"software testing,selenium,cypress"
+IoT,domain,IT,internet of things
+ESP32,domain,IT,"esp8266,arduino,microcontroller"
+Akuntansi Keuangan,domain,Keuangan,"financial accounting,akuntansi"
+Laporan Keuangan,domain,Keuangan,"financial statement,neraca,laba rugi"
+Rekonsiliasi Bank,domain,Keuangan,bank reconciliation
+PPh 21,domain,Keuangan,"pph21,pajak penghasilan 21"
+PPh 23,domain,Keuangan,pph23
+PPN,domain,Keuangan,"pajak pertambahan nilai,vat"
+e-Faktur,domain,Keuangan,"efaktur,faktur pajak"
+SPT Tahunan,domain,Keuangan,"spt masa,pelaporan spt"
+Brevet A/B,domain,Keuangan,"brevet a b,sertifikasi pajak"
+Perpajakan,domain,Keuangan,"taxation,pajak"
+Audit Internal,domain,Keuangan,"internal audit,auditing"
+Financial Modeling,domain,Keuangan,pemodelan keuangan
+Budgeting,domain,Keuangan,"penganggaran,anggaran"
+Forecasting,domain,Keuangan,proyeksi keuangan
+Cash Flow Management,domain,Keuangan,"arus kas,manajemen kas"
+Analisis Laporan Keuangan,domain,Keuangan,financial analysis
+Risk Management,domain,Keuangan,manajemen risiko
+Accounts Payable,domain,Keuangan,"ap,hutang usaha"
+Accounts Receivable,domain,Keuangan,"ar,piutang usaha"
+Accurate Online,domain,Keuangan,"accurate,accurate accounting"
+SAP FICO,domain,Keuangan,sap finance
+Zahir Accounting,domain,Keuangan,zahir
+MYOB,domain,Keuangan,myob accounting
+Jurnal.id,domain,Keuangan,mekari jurnal
+Power BI,domain,Keuangan,microsoft power bi
+Tableau,domain,Keuangan,tableau desktop
+Digital Marketing,domain,Marketing,pemasaran digital
+Social Media Management,domain,Marketing,"smm,kelola media sosial"
+Content Creation,domain,Marketing,pembuatan konten
+Copywriting,domain,Marketing,"penulisan iklan,content writing"
+Meta Ads,domain,Marketing,"facebook ads,instagram ads,fb ads,ig ads"
+Google Ads,domain,Marketing,"adwords,ppc"
+TikTok Ads,domain,Marketing,tiktok marketing
+SEO,domain,Marketing,search engine optimization
+SEM,domain,Marketing,search engine marketing
+Google Analytics 4,domain,Marketing,"ga4,google analytics"
+Performance Marketing,domain,Marketing,"paid ads,media buying"
+ROAS Optimization,domain,Marketing,"roas,cpa optimization"
+A/B Testing,domain,Marketing,split testing
+Ahrefs,domain,Marketing,ahrefs seo
+Semrush,domain,Marketing,semrush seo
+Brand Strategy,domain,Marketing,"branding,brand management"
+KOL Management,domain,Marketing,"influencer marketing,endorsement"
+CRM,domain,Marketing,customer relationship management
+Email Marketing,domain,Marketing,"mailchimp,newsletter"
+HubSpot,domain,Marketing,hubspot crm
+Customer Retention,domain,Marketing,retensi pelanggan
+Canva,domain,Marketing,desain canva
+CapCut,domain,Marketing,video editing capcut
+Adobe Photoshop,domain,Marketing,"photoshop,ps"
+Adobe Premiere,domain,Marketing,premiere pro
+Public Relations,domain,Marketing,"pr,kehumasan"
+Event Management,domain,Marketing,"manajemen acara,eo"
+Rekrutmen,domain,HR/Admin,"recruitment,talent acquisition"
+Screening CV,domain,HR/Admin,"seleksi berkas,sourcing kandidat"
+Interviewing,domain,HR/Admin,wawancara kerja
+Onboarding,domain,HR/Admin,orientasi karyawan
+Payroll,domain,HR/Admin,"penggajian,kompensasi dan benefit"
+BPJS Ketenagakerjaan,domain,HR/Admin,"bpjs tk,bpjs kesehatan"
+UU Ketenagakerjaan,domain,HR/Admin,"hukum ketenagakerjaan,omnibus law"
+Industrial Relations,domain,HR/Admin,hubungan industrial
+Training & Development,domain,HR/Admin,"l&d,pelatihan karyawan,people development"
+Performance Appraisal,domain,HR/Admin,"kpi,evaluasi kinerja"
+HRIS,domain,HR/Admin,"talenta,mekari talenta,sistem hr"
+Administrasi HR,domain,HR/Admin,"hr admin,hr operations"
+Administrasi Perkantoran,domain,HR/Admin,"office administration,tata usaha"
+General Affairs,domain,HR/Admin,"ga,umum"
+Pengadaan Barang,domain,HR/Admin,"procurement,purchasing"
+Penyusunan SOP,domain,HR/Admin,standard operating procedure
+Korespondensi,domain,HR/Admin,"surat menyurat,notulensi"
+Microsoft Word,domain,HR/Admin,"ms word,word"
+Microsoft Excel,domain,HR/Admin,"ms excel,excel,spreadsheet,vlookup,pivot table"
+Microsoft PowerPoint,domain,HR/Admin,"ms powerpoint,ppt"
+Microsoft Office,domain,HR/Admin,ms office
+Google Workspace,domain,HR/Admin,"google docs,google sheets,g suite"
+Supply Chain,domain,Operasional/Teknik,"scm,rantai pasok"
+PPIC,domain,Operasional/Teknik,production planning inventory control
+Manajemen Gudang,domain,Operasional/Teknik,"warehouse management,pergudangan"
+Warehouse Management System,domain,Operasional/Teknik,wms
+Inventory Control,domain,Operasional/Teknik,"manajemen inventaris,stock opname"
+Logistics Management,domain,Operasional/Teknik,"logistik,distribusi"
+Vendor Management,domain,Operasional/Teknik,"manajemen vendor,supplier"
+SAP MM,domain,Operasional/Teknik,"sap material management,erp"
+Quality Control,domain,Operasional/Teknik,"qc,qa/qc,pengendalian mutu"
+Preventive Maintenance,domain,Operasional/Teknik,"corrective maintenance,pemeliharaan mesin"
+Lean Manufacturing,domain,Operasional/Teknik,"six sigma,kaizen"
+5S,domain,Operasional/Teknik,"5r,ringkas rapi resik rawat rajin"
+K3,domain,Operasional/Teknik,"hse,keselamatan dan kesehatan kerja,k3l"
+AutoCAD,domain,Operasional/Teknik,"cad,autocad 2d 3d"
+SolidWorks,domain,Operasional/Teknik,solid works
+PLC,domain,Operasional/Teknik,"programmable logic controller,scada"
+Electrical Engineering,domain,Operasional/Teknik,"teknik elektro,kelistrikan"
+Troubleshooting,domain,Operasional/Teknik,"perbaikan teknis,debugging hardware"
+Komunikasi,transferable,Lintas Klaster,"communication,komunikasi efektif"
+Kerja Tim,transferable,Lintas Klaster,"teamwork,kolaborasi"
+Problem Solving,transferable,Lintas Klaster,"pemecahan masalah,berpikir kritis"
+Analisis Data,transferable,Lintas Klaster,"data analysis,kemampuan analitis"
+Kepemimpinan,transferable,Lintas Klaster,"leadership,memimpin tim"
+Manajemen Waktu,transferable,Lintas Klaster,"time management,disiplin waktu"
+Manajemen Proyek,transferable,Lintas Klaster,project management
+Negosiasi,transferable,Lintas Klaster,negotiation
+Presentasi,transferable,Lintas Klaster,"public speaking,presentation"
+Ketelitian,transferable,Lintas Klaster,"attention to detail,detail oriented"
+Kreativitas,transferable,Lintas Klaster,"creativity,inovasi"
+Empati,transferable,Lintas Klaster,"empathy,interpersonal"
+Bahasa Inggris,transferable,Lintas Klaster,"english,fluent english"
+Adaptabilitas,transferable,Lintas Klaster,"adaptability,cepat belajar,fast learner"

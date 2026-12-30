@@ -1,7 +1,6 @@
 version: "3.9"
 
 services:
-  # ── PostgreSQL ──────────────────────────────────────────────────────────────
   db:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -17,7 +16,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── FastAPI backend ─────────────────────────────────────────────────────────
   backend:
     build:
       context: ./backend
@@ -31,7 +29,6 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change_me_in_production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
       APP_ENV: production
-    # No ports exposed externally — traffic goes through the frontend nginx proxy
     expose:
       - "8000"
     healthcheck:
@@ -39,9 +36,8 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 20s
+      start_period: 60s
 
-  # ── React frontend (Nginx) ──────────────────────────────────────────────────
   frontend:
     build:
       context: ./frontend
@@ -52,8 +48,6 @@ services:
         condition: service_healthy
     ports:
       - "80:80"
-    # For Dokploy with HTTPS, Dokploy's Traefik handles TLS termination
-    # and routes to this container on port 80.
 
 volumes:
   postgres_data:
