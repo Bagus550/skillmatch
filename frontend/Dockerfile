@@ -19,17 +19,16 @@ RUN npm run build
 # ── Stage 2: serve with Nginx ────────────────────────────────────────────────
 FROM nginx:alpine
 
-# envsubst tersedia di nginx:alpine via gettext
 RUN apk add --no-cache gettext
 
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/nginx.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
-# nginx:alpine official image menjalankan /docker-entrypoint.sh yang otomatis
-# memproses semua file di /etc/nginx/templates/ dengan envsubst.
-# BACKEND_HOST default ke "backend" (cocok untuk docker-compose lokal).
+# BACKEND_HOST default "backend" untuk docker-compose lokal.
+# Di Dokploy set env var BACKEND_HOST=skillmatch-backend-irzmva
 ENV BACKEND_HOST=backend
 
-CMD ["nginx", "-g", "daemon off;"]
+# envsubst hanya untuk ${BACKEND_HOST} — variabel nginx lain ($host, $uri, dll.) dibiarkan
+CMD ["/bin/sh", "-c", "envsubst '${BACKEND_HOST}' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]
