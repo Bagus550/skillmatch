@@ -108,8 +108,22 @@ export async function updateCandidateProfile(token, profileData) {
 }
 
 // ---------------------------------------------------------------------------
-// Health check
+// Evaluation (Research)
 // ---------------------------------------------------------------------------
+
+export async function getEvaluationStats() {
+  return apiFetch("/evaluation/stats");
+}
+
+/**
+ * @param {{ direction: "candidate_to_job"|"job_to_candidate", model: "proposed"|"baseline", top_k?: number }} payload
+ */
+export async function runEvaluation(payload) {
+  return apiFetch("/evaluation/run", {
+    method: "POST",
+    body: JSON.stringify({ top_k: 10, ...payload }),
+  });
+}
 
 export async function healthCheck() {
   return apiFetch("/health".replace("/api/v1", ""));

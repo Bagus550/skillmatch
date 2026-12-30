@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FlaskConical,
   Database,
@@ -14,8 +14,12 @@ import {
   Scale,
   FileSearch,
   ArrowRight,
+  Loader2,
+  Play,
+  RefreshCw,
 } from "lucide-react";
 import Card from "../components/common/Card";
+import { getEvaluationStats, runEvaluation } from "../utils/api";
 
 // ── Tabs ───────────────────────────────────────────────────────────────────
 const TABS = [
@@ -51,7 +55,140 @@ function PendingCell() {
 
 // ── Dataset tab ────────────────────────────────────────────────────────────
 function DatasetTab() {
-  const datasets = [
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    getEvaluationStats()
+      .then(setStats)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-xl border border-blue-100 bg-blue-50 p-3.5">
+        <div className="flex items-start gap-2">
+          <Info size={14} className="mt-0.5 shrink-0 text-brand-600" />
+          <p className="text-xs leading-relaxed text-brand-800">
+            Statistik berikut diambil langsung dari database produksi. Profil kandidat adalah data sintetis
+            yang dibuat khusus untuk keperluan penelitian — bukan individu nyata.
+          </p>
+        </div>
+      </div>
+
+      {/* Live stats */}
+      {loading && (
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Loader2 size={16} className="animate-spin" /> Memuat statistik dataset...
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs text-red-700">
+          Gagal memuat statistik: {error}
+        </div>
+      )}
+      {stats && (
+        <>
+          {/* Summary cards */}
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {[
+              { label: "Total Lowongan", value: stats.total_jobs.toLocaleString("id") },
+              { label: "Lowongan Aktif", value: stats.active_jobs.toLocaleString("id") },
+              { label: "Kandidat Sintetis", value: stats.total_candidates.toLocaleString("id") },
+            ].map((s) => (
+              <Card key={s.label} className="p-4">
+                <p className="text-xs text-slate-500">{s.label}</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{s.value}</p>
+              </Card>
+            ))}
+          </div>
+
+          {/* Cluster distribution */}
+          <Card className="p-4">
+            <SectionHeader
+              icon={Layers}
+              title="Distribusi Kluster Industri (Lowongan Aktif)"
+              subtitle="Data real dari database"
+            />
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100">
+                    <th className="pb-2 text-left font-medium text-slate-600">Kluster</th>
+                    <th className="pb-2 text-right font-medium text-slate-600">Jumlah</th>
+                    <th className="pb-2 text-right font-medium text-slate-600">%</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {stats.cluster_distribution.map((c) => (
+                    <tr key={c.cluster}>
+                      <td className="py-2 font-medium text-slate-800">{c.cluster}</td>
+                      <td className="py-2 text-right text-slate-600">{c.count.toLocaleString("id")}</td>
+                      <td className="py-2 text-right text-slate-500">
+                        {((c.count / stats.active_jobs) * 100).toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {/* Source distribution */}
+          <Card className="p-4">
+            <SectionHeader
+              icon={Database}
+              title="Distribusi Sumber Data"
+              subtitle="Job board asal dataset"
+            />
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100">
+                    <th className="pb-2 text-left font-medium text-slate-600">Sumber</th>
+                    <th className="pb-2 text-right font-medium text-slate-600">Jumlah Aktif</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {stats.source_distribution.map((s) => (
+                    <tr key={s.source}>
+                      <td className="py-2 font-medium text-slate-800">{s.source}</td>
+                      <td className="py-2 text-right text-slate-600">{s.count.toLocaleString("id")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {/* Synthetic candidates note */}
+      <Card className="p-4">
+        <SectionHeader
+          icon={FlaskConical}
+          title="Profil Kandidat Sintetis"
+          subtitle="Dibuat untuk keperluan simulasi penelitian"
+        />
+        <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+          {[
+            { label: "File", value: "synthetic_candidates.csv" },
+            { label: "Kolom", value: "candidate_id, name, target_cluster, experience_level, years_exp, education, current_role, summary, skills" },
+            { label: "Bahasa", value: "Indonesia (Bilingual)" },
+            { label: "Catatan", value: "Semua profil adalah fiktif. Tidak mewakili data pribadi nyata." },
+          ].map((item) => (
+            <div key={item.label}>
+              <p className="font-medium text-slate-600">{item.label}</p>
+              <p className="mt-0.5 text-slate-500">{item.value}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
     {
       name: "Dataset Lowongan Kerja (Glints)",
       file: "job-vacancy-dataset.csv",
@@ -325,7 +462,162 @@ function MethodologyTab() {
 
 // ── Comparison tab ─────────────────────────────────────────────────────────
 function ComparisonTab() {
-  const metrics = [
+  const [results, setResults] = useState({ proposed: null, baseline: null });
+  const [loading, setLoading] = useState({ proposed: false, baseline: false });
+  const [direction, setDirection] = useState("candidate_to_job");
+  const [error, setError] = useState(null);
+
+  const run = async (model) => {
+    setLoading((p) => ({ ...p, [model]: true }));
+    setError(null);
+    try {
+      const data = await runEvaluation({ direction, model, top_k: 10 });
+      setResults((p) => ({ ...p, [model]: data }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading((p) => ({ ...p, [model]: false }));
+    }
+  };
+
+  const runBoth = async () => {
+    setError(null);
+    setLoading({ proposed: true, baseline: true });
+    try {
+      const [proposed, baseline] = await Promise.all([
+        runEvaluation({ direction, model: "proposed", top_k: 10 }),
+        runEvaluation({ direction, model: "baseline", top_k: 10 }),
+      ]);
+      setResults({ proposed, baseline });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading({ proposed: false, baseline: false });
+    }
+  };
+
+  const isLoading = loading.proposed || loading.baseline;
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-xl border border-amber-100 bg-amber-50 p-3.5">
+        <div className="flex items-start gap-2">
+          <AlertCircle size={14} className="mt-0.5 shrink-0 text-amber-600" />
+          <p className="text-xs leading-relaxed text-amber-800">
+            Evaluasi menggunakan relevansi heuristik (cluster + skill overlap) sebagai proxy ground truth.
+            Label relevansi manual yang divalidasi oleh anotator diperlukan untuk hasil penelitian final.
+          </p>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">Arah Matching</label>
+            <select
+              value={direction}
+              onChange={(e) => setDirection(e.target.value)}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:outline-none"
+            >
+              <option value="candidate_to_job">Candidate → Job</option>
+              <option value="job_to_candidate">Job → Candidate</option>
+            </select>
+          </div>
+          <div className="flex items-end gap-2">
+            <button
+              onClick={runBoth}
+              disabled={isLoading}
+              className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+            >
+              {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+              Jalankan Evaluasi
+            </button>
+          </div>
+        </div>
+        {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      </Card>
+
+      {/* Model descriptions */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="p-4">
+          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Baseline</p>
+          <p className="mt-1 text-sm font-semibold text-slate-800">Flat Tags + TF-IDF</p>
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            Semua field digabung menjadi satu string sebelum vektorisasi. Mengikuti pendekatan Fitria dkk. (2024).
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-slate-500">
+            <li className="flex items-center gap-1.5"><AlertCircle size={10} className="text-red-400" /> Bobot implisit</li>
+            <li className="flex items-center gap-1.5"><AlertCircle size={10} className="text-red-400" /> Rentan overlapping</li>
+          </ul>
+          {results.baseline && (
+            <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs space-y-1">
+              <p><span className="font-medium">Precision@10:</span> <span className="font-mono text-slate-800">{results.baseline.avg_precision.toFixed(4)}</span></p>
+              <p><span className="font-medium">NDCG@10:</span> <span className="font-mono text-slate-800">{results.baseline.avg_ndcg.toFixed(4)}</span></p>
+              <p><span className="font-medium">Avg Latency:</span> <span className="font-mono text-slate-800">{results.baseline.avg_latency_ms.toFixed(1)} ms</span></p>
+              <p><span className="font-medium">Query count:</span> {results.baseline.results.length}</p>
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4">
+          <p className="text-xs font-medium text-brand-600 uppercase tracking-wide">Proposed</p>
+          <p className="mt-1 text-sm font-semibold text-slate-800">Field-Weighted Two-Sided</p>
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            Similarity per field dengan bobot eksplisit. Token teknis dilindungi. Two-sided matching.
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-slate-500">
+            <li className="flex items-center gap-1.5"><CheckCircle2 size={10} className="text-emerald-500" /> Bobot eksplisit per field</li>
+            <li className="flex items-center gap-1.5"><CheckCircle2 size={10} className="text-emerald-500" /> Token teknis terlindungi</li>
+          </ul>
+          {results.proposed && (
+            <div className="mt-3 rounded-lg bg-brand-50 p-3 text-xs space-y-1">
+              <p><span className="font-medium">Precision@10:</span> <span className="font-mono text-brand-800">{results.proposed.avg_precision.toFixed(4)}</span></p>
+              <p><span className="font-medium">NDCG@10:</span> <span className="font-mono text-brand-800">{results.proposed.avg_ndcg.toFixed(4)}</span></p>
+              <p><span className="font-medium">Avg Latency:</span> <span className="font-mono text-brand-800">{results.proposed.avg_latency_ms.toFixed(1)} ms</span></p>
+              <p><span className="font-medium">Query count:</span> {results.proposed.results.length}</p>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Per-query results table */}
+      {(results.proposed || results.baseline) && (
+        <Card className="p-4">
+          <p className="mb-3 text-sm font-semibold text-slate-800">Hasil Per Query</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  <th className="pb-2 text-left font-medium text-slate-600">Query</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">P@10 Baseline</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">P@10 Proposed</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">NDCG Baseline</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">NDCG Proposed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {(results.proposed?.results || results.baseline?.results || []).map((r, i) => {
+                  const b = results.baseline?.results?.[i];
+                  const p = results.proposed?.results?.[i];
+                  return (
+                    <tr key={r.query_id}>
+                      <td className="py-2 font-mono text-slate-700 max-w-[160px] truncate">{r.query_id}</td>
+                      <td className="py-2 text-right text-slate-500">{b ? b.precision_at_k.toFixed(3) : "—"}</td>
+                      <td className="py-2 text-right font-semibold text-brand-700">{p ? p.precision_at_k.toFixed(3) : "—"}</td>
+                      <td className="py-2 text-right text-slate-500">{b ? b.ndcg_at_k.toFixed(3) : "—"}</td>
+                      <td className="py-2 text-right font-semibold text-brand-700">{p ? p.ndcg_at_k.toFixed(3) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
     { metric: "Precision@10", baseline: "0.53 *", proposed: <PendingCell />, direction: "Candidate-to-Job" },
     { metric: "NDCG@10",      baseline: <PendingCell />, proposed: <PendingCell />, direction: "Candidate-to-Job" },
     { metric: "Recall@10",    baseline: <PendingCell />, proposed: <PendingCell />, direction: "Candidate-to-Job" },
