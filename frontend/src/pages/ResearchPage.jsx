@@ -502,43 +502,52 @@ function ComparisonTab() {
 
 // ── Ablation tab ───────────────────────────────────────────────────────────
 function AblationTab() {
-  const configs = [
-    {
-      name: "Full Proposed Model",
-      desc: "Field-weighted TF-IDF + cosine similarity per field + token protection + two-sided matching + skill gap",
-      status: "planned",
-      precision: null,
-      ndcg: null,
-    },
-    {
-      name: "Tanpa Field Weighting",
-      desc: "Equal weight (0.25 per field) — menghapus pembobotan berbeda antar field",
-      status: "planned",
-      precision: null,
-      ndcg: null,
-    },
-    {
-      name: "Tanpa Token Protection",
-      desc: "Preprocessing standar tanpa pelindungan token teknis",
-      status: "planned",
-      precision: null,
-      ndcg: null,
-    },
-    {
-      name: "Tanpa Skill Gap",
-      desc: "Hanya mengembalikan skor total tanpa analisis matched/missing skills",
-      status: "planned",
-      precision: null,
-      ndcg: null,
-    },
-    {
-      name: "Baseline Flat Tags",
-      desc: "Semua field digabung sebelum TF-IDF — metode Fitria dkk. (2024)",
-      status: "planned",
-      precision: null,
-      ndcg: null,
-    },
+  const CONFIGS = [
+    { model: "proposed",               name: "Full Proposed Model",       badge: "Utama",    badgeColor: "bg-brand-100 text-brand-700",  desc: "Field-weighted TF-IDF + cosine similarity per field + token protection + two-sided matching + skill gap" },
+    { model: "ablation_no_weight",     name: "Tanpa Field Weighting",     badge: null,       badgeColor: "",                             desc: "Equal weight (0.25 per field) — menghapus pembobotan berbeda antar field" },
+    { model: "ablation_no_tokenprotect", name: "Tanpa Token Protection",  badge: null,       badgeColor: "",                             desc: "Preprocessing standar tanpa pelindungan token teknis (Node.js → node js, C++ → c)" },
+    { model: "ablation_no_skillgap",   name: "Tanpa Skill Gap Output",    badge: null,       badgeColor: "",                             desc: "Scoring identik dengan proposed, hanya output skill gap dihilangkan (tidak mempengaruhi ranking)" },
+    { model: "baseline",               name: "Baseline Flat Tags",        badge: "Baseline", badgeColor: "bg-slate-100 text-slate-600",  desc: "Semua field digabung sebelum TF-IDF — metode Fitria dkk. (2024)" },
   ];
+
+  const [direction, setDirection] = useState("candidate_to_job");
+  const [results, setResults] = useState({});
+  const [loading, setLoading] = useState({});
+  const [error, setError] = useState(null);
+
+  const runOne = async (model) => {
+    setLoading((p) => ({ ...p, [model]: true }));
+    setError(null);
+    try {
+      const data = await runEvaluation({ direction, model, top_k: 10 });
+      setResults((p) => ({ ...p, [model]: data }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading((p) => ({ ...p, [model]: false }));
+    }
+  };
+
+  const runAll = async () => {
+    setError(null);
+    const newLoading = {};
+    CONFIGS.forEach((c) => (newLoading[c.model] = true));
+    setLoading(newLoading);
+    try {
+      const all = await Promise.all(
+        CONFIGS.map((c) => runEvaluation({ direction, model: c.model, top_k: 10 }))
+      );
+      const newResults = {};
+      CONFIGS.forEach((c, i) => (newResults[c.model] = all[i]));
+      setResults(newResults);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading({});
+    }
+  };
+
+  const anyLoading = Object.values(loading).some(Boolean);
 
   return (
     <div className="space-y-5">
@@ -546,62 +555,135 @@ function AblationTab() {
         <div className="flex items-start gap-2">
           <Info size={14} className="mt-0.5 shrink-0 text-brand-600" />
           <p className="text-xs leading-relaxed text-brand-800">
-            Ablation study dirancang untuk mengukur kontribusi setiap komponen sistem terhadap performa keseluruhan.
-            Semua konfigurasi akan dijalankan pada dataset dan ground truth yang sama.
-            Hasil akan diisi setelah eksperimen backend selesai dijalankan.
+            Ablation study mengukur kontribusi setiap komponen sistem. Semua konfigurasi
+            dijalankan pada dataset dan ground truth yang sama (relevansi heuristik: cluster + skill overlap).
           </p>
         </div>
       </div>
 
+      {/* Controls */}
       <Card className="p-4">
-        <SectionHeader
-          icon={Shuffle}
-          title="Konfigurasi Ablation"
-          subtitle="Lima konfigurasi diuji pada dataset evaluasi yang sama"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">Arah Matching</label>
+            <select
+              value={direction}
+              onChange={(e) => { setDirection(e.target.value); setResults({}); }}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:outline-none"
+            >
+              <option value="candidate_to_job">Candidate → Job</option>
+              <option value="job_to_candidate">Job → Candidate</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <button
+              onClick={runAll}
+              disabled={anyLoading}
+              className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+            >
+              {anyLoading ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+              Jalankan Semua
+            </button>
+          </div>
+        </div>
+        {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      </Card>
+
+      {/* Config cards */}
+      <Card className="p-4">
+        <SectionHeader icon={Shuffle} title="Konfigurasi Ablation" subtitle="Lima konfigurasi diuji pada dataset evaluasi yang sama" />
         <div className="mt-4 space-y-3">
-          {configs.map((c, i) => (
-            <div key={i} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3.5">
-              <span className="mt-0.5 shrink-0 font-mono text-xs font-bold text-slate-300">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs font-semibold text-slate-800">{c.name}</p>
-                  {i === 0 && (
-                    <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700">
-                      Utama
-                    </span>
-                  )}
-                  {i === 4 && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                      Baseline
-                    </span>
+          {CONFIGS.map((c, i) => {
+            const r = results[c.model];
+            const isLoading = loading[c.model];
+            return (
+              <div key={c.model} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3.5">
+                <span className="mt-0.5 shrink-0 font-mono text-xs font-bold text-slate-300">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-slate-800">{c.name}</p>
+                    {c.badge && (
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${c.badgeColor}`}>
+                        {c.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">{c.desc}</p>
+                  {r && (
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                      <span><span className="text-slate-500">P@10: </span><span className="font-mono font-semibold text-slate-800">{r.avg_precision.toFixed(4)}</span></span>
+                      <span><span className="text-slate-500">NDCG@10: </span><span className="font-mono font-semibold text-slate-800">{r.avg_ndcg.toFixed(4)}</span></span>
+                      <span><span className="text-slate-500">Latency: </span><span className="font-mono text-slate-700">{r.avg_latency_ms.toFixed(1)}ms</span></span>
+                      <span><span className="text-slate-500">Queries: </span><span className="font-mono text-slate-700">{r.results.length}</span></span>
+                    </div>
                   )}
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">{c.desc}</p>
+                <button
+                  onClick={() => runOne(c.model)}
+                  disabled={isLoading || anyLoading}
+                  className="shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-brand-300 hover:text-brand-600 disabled:opacity-40"
+                  title="Jalankan satu konfigurasi ini"
+                >
+                  {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                </button>
               </div>
-              <div className="shrink-0 text-right text-xs">
-                <p className="text-slate-400">P@10</p>
-                <PendingCell />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 
+      {/* Summary comparison table */}
+      {Object.keys(results).length > 0 && (
+        <Card className="p-4">
+          <p className="mb-3 text-sm font-semibold text-slate-800">Ringkasan Perbandingan</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  <th className="pb-2 text-left font-medium text-slate-600">Konfigurasi</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">P@10</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">NDCG@10</th>
+                  <th className="pb-2 text-right font-medium text-slate-600">Latency (ms)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {CONFIGS.map((c) => {
+                  const r = results[c.model];
+                  if (!r) return null;
+                  const isProposed = c.model === "proposed";
+                  return (
+                    <tr key={c.model} className={isProposed ? "bg-brand-50/50" : ""}>
+                      <td className={`py-2 font-medium ${isProposed ? "text-brand-700" : "text-slate-700"}`}>
+                        {c.name}
+                      </td>
+                      <td className={`py-2 text-right font-mono ${isProposed ? "font-bold text-brand-700" : "text-slate-600"}`}>
+                        {r.avg_precision.toFixed(4)}
+                      </td>
+                      <td className={`py-2 text-right font-mono ${isProposed ? "font-bold text-brand-700" : "text-slate-600"}`}>
+                        {r.avg_ndcg.toFixed(4)}
+                      </td>
+                      <td className="py-2 text-right font-mono text-slate-500">
+                        {r.avg_latency_ms.toFixed(1)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       {/* Ground truth protocol */}
       <Card className="p-4">
-        <SectionHeader
-          icon={FileSearch}
-          title="Protokol Ground Truth"
-          subtitle="Label relevansi disiapkan secara manual dan didokumentasikan"
-        />
+        <SectionHeader icon={FileSearch} title="Protokol Ground Truth" subtitle="Label relevansi disiapkan secara manual dan didokumentasikan" />
         <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
           {[
             { title: "Kriteria Relevansi", body: "Lowongan dianggap relevan jika skill yang diminta mencakup ≥60% skill kandidat ATAU judul posisi menunjukkan kesamaan domain yang jelas." },
             { title: "Skala Label", body: "Biner: 1 (relevan) / 0 (tidak relevan). Semua pasangan yang dievaluasi akan didokumentasikan beserta alasan penilaian." },
-            { title: "Jumlah Query Uji", body: "Minimal 5 kategori posisi untuk Candidate-to-Job; 5–10 lowongan untuk Job-to-Candidate." },
+            { title: "Jumlah Query Uji", body: "Minimal 5 kategori posisi untuk Candidate-to-Job; 5-10 lowongan untuk Job-to-Candidate." },
             { title: "Reproducibility", body: "Dataset, konfigurasi, dan log eksperimen disimpan agar hasil dapat direproduksi. Skor algoritma tidak digunakan sebagai label relevansi." },
           ].map((item) => (
             <div key={item.title} className="rounded-lg bg-slate-50 p-3">
@@ -614,6 +696,7 @@ function AblationTab() {
     </div>
   );
 }
+
 
 // ── Main page ──────────────────────────────────────────────────────────────
 export default function ResearchPage() {
