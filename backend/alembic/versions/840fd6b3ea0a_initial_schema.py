@@ -18,8 +18,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Guard: if tables already exist (pre-Alembic deploy or SQLite dev),
-    # skip all DDL to avoid DuplicateTable errors.
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     existing = set(inspector.get_table_names())
@@ -27,24 +25,20 @@ def upgrade() -> None:
     if "users" in existing or "candidate_profiles" in existing:
         return
 
-    # users
     op.create_table(
         "users",
-        sa.Column("id", sa.Integer(), primary_key=True, index=True),
-        sa.Column("email", sa.String(255), nullable=False),
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("email", sa.String(255), nullable=False, unique=True),
         sa.Column("hashed_password", sa.String(255), nullable=False),
         sa.Column("role", sa.Enum("candidate", "company", "admin", name="userrole"), nullable=False, server_default="candidate"),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint("email"),
     )
-    op.create_index("ix_users_email", "users", ["email"])
 
-    # companies
     op.create_table(
         "companies",
-        sa.Column("id", sa.Integer(), primary_key=True, index=True),
+        sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("location", sa.String(255)),
@@ -53,10 +47,9 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
 
-    # job_vacancies
     op.create_table(
         "job_vacancies",
-        sa.Column("id", sa.Integer(), primary_key=True, index=True),
+        sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("company_id", sa.Integer(), sa.ForeignKey("companies.id", ondelete="SET NULL"), nullable=True),
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("location", sa.String(255)),
@@ -76,10 +69,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
-    op.create_index("ix_job_vacancies_title", "job_vacancies", ["title"])
-    op.create_index("ix_job_vacancies_is_active", "job_vacancies", ["is_active"])
 
-    # job_required_skills
     op.create_table(
         "job_required_skills",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -89,10 +79,9 @@ def upgrade() -> None:
         sa.Column("category", sa.String(50), nullable=False, server_default="domain"),
     )
 
-    # candidate_profiles
     op.create_table(
         "candidate_profiles",
-        sa.Column("id", sa.Integer(), primary_key=True, index=True),
+        sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True),
         sa.Column("full_name", sa.String(255)),
         sa.Column("location", sa.String(255)),
@@ -102,9 +91,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
-    op.create_index("ix_candidate_profiles_id", "candidate_profiles", ["id"])
 
-    # candidate_skills
     op.create_table(
         "candidate_skills",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -114,7 +101,6 @@ def upgrade() -> None:
         sa.Column("category", sa.String(50), nullable=False, server_default="domain"),
     )
 
-    # candidate_experiences
     op.create_table(
         "candidate_experiences",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -125,7 +111,6 @@ def upgrade() -> None:
         sa.Column("description", sa.Text()),
     )
 
-    # candidate_educations
     op.create_table(
         "candidate_educations",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -136,10 +121,9 @@ def upgrade() -> None:
         sa.Column("graduation_year", sa.Integer()),
     )
 
-    # matching_results
     op.create_table(
         "matching_results",
-        sa.Column("id", sa.Integer(), primary_key=True, index=True),
+        sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("candidate_id", sa.Integer(), sa.ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False),
         sa.Column("job_id", sa.Integer(), sa.ForeignKey("job_vacancies.id", ondelete="CASCADE"), nullable=False),
         sa.Column("score_total", sa.Float(), nullable=False),
@@ -151,8 +135,6 @@ def upgrade() -> None:
         sa.Column("missing_skills", sa.JSON()),
         sa.Column("computed_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
-    op.create_index("ix_matching_results_candidate_id", "matching_results", ["candidate_id"])
-    op.create_index("ix_matching_results_job_id", "matching_results", ["job_id"])
 
 
 def downgrade() -> None:
