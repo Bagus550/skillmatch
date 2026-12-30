@@ -14,12 +14,13 @@ import {
   MapPin,
   GraduationCap,
   Clock,
+  Loader2,
 } from "lucide-react";
-import { mockCandidates, filterCandidates, industryClusterOptions } from "../data/mockCandidates";
-import { mockJobs } from "../data/mockJobs";
+import { industryClusterOptions } from "../data/mockCandidates";
 import Badge from "../components/common/Badge";
 import Button from "../components/common/Button";
 import Card from "../components/common/Card";
+import { matchRequirementToCandidates } from "../utils/api";
 
 // ── Stat card ──────────────────────────────────────────────────────────────
 function StatCard({ label, value, icon: Icon, color = "brand" }) {
@@ -250,40 +251,142 @@ function RequirementForm({ onSearch }) {
   );
 }
 
+// ── Candidate card (API data) ──────────────────────────────────────────────
+function ApiCandidateCard({ candidate, onBookmark }) {
+  const score = Math.round(candidate.score_total * 100);
+  const scoreColor =
+    score >= 70 ? "text-emerald-600 bg-emerald-50" :
+    score >= 40 ? "text-amber-600 bg-amber-50" :
+    "text-slate-600 bg-slate-100";
+  const fs = candidate.field_scores;
+
+  return (
+    <Card className="flex flex-col gap-3 p-4 transition hover:shadow-md">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-slate-800">
+            {candidate.full_name || `Kandidat #${candidate.candidate_id}`}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-slate-500">
+            {candidate.current_position || "—"}
+          </p>
+          {candidate.location && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
+              <MapPin size={10} /> {candidate.location}
+            </p>
+          )}
+        </div>
+        <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold ${scoreColor}`}>
+          {score}%
+        </div>
+      </div>
+
+      {/* Field scores */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-50 p-2 text-xs">
+        {[
+          { label: "Skills", val: fs?.skills },
+          { label: "Posisi", val: fs?.position },
+          { label: "Pengalaman", val: fs?.experience },
+          { label: "Lokasi", val: fs?.location },
+        ].map(({ label, val }) => (
+          <div key={label} className="flex items-center justify-between gap-1">
+            <span className="text-slate-500">{label}</span>
+            <span className="font-semibold text-slate-700">{Math.round((val ?? 0) * 100)}%</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Matched skills */}
+      {candidate.matched_skills?.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-slate-600">Matched Skills</p>
+          <div className="flex flex-wrap gap-1.5">
+            {candidate.matched_skills.slice(0, 5).map((s) => (
+              <Badge key={s} variant="matched" size="sm">{s}</Badge>
+            ))}
+            {candidate.matched_skills.length > 5 && (
+              <Badge variant="default" size="sm">+{candidate.matched_skills.length - 5}</Badge>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Skill gap */}
+      {candidate.missing_skills?.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-slate-600">Skill Gap</p>
+          <div className="flex flex-wrap gap-1.5">
+            {candidate.missing_skills.slice(0, 4).map((s) => (
+              <Badge key={s} variant="missing" size="sm">{s}</Badge>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="flex items-center gap-2 border-t border-slate-100 pt-3">
+        <div className="flex-1 text-xs text-slate-400">
+          Latency: {candidate.latency_ms?.toFixed(0) ?? "—"}ms
+        </div>
+        <button
+          onClick={() => onBookmark(candidate.candidate_id)}
+          className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-brand-300 hover:text-brand-600"
+        >
+          {candidate.bookmarked
+            ? <BookmarkCheck size={15} className="text-brand-500" />
+            : <BookmarkPlus size={15} />}
+        </button>
+      </div>
+    </Card>
+  );
+}
 // ── Main page ──────────────────────────────────────────────────────────────
 export default function CompanyDashboardPage() {
-  const [candidates, setCandidates] = useState(() => filterCandidates());
-  const [selectedIndustry, setSelectedIndustry] = useState("All");
+  const [candidates, setCandidates] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
   const [lastRequirement, setLastRequirement] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const handleSearch = (form) => {
-    setLastRequirement(form);
+  const handleSearch = async (form) => {
+    setLoading(true);
+    setError(null);
     setHasSearched(true);
-    // Filter mock candidates by industry from the form
-    const filtered = filterCandidates({ industryCluster: form.industry === "All" ? "All" : form.industry });
-    setCandidates(filtered);
-    setSelectedIndustry(form.industry);
-  };
-
-  const handleIndustryFilter = (industry) => {
-    setSelectedIndustry(industry);
-    setCandidates(filterCandidates({ industryCluster: industry }));
+    setLastRequirement(form);
+    try {
+      const skills = form.skills
+        ? form.skills.split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+      const results = await matchRequirementToCandidates({
+        title: form.title,
+        skills,
+        location: form.location,
+        experience: form.minExperience ? `${form.minExperience} tahun pengalaman` : "",
+        education: form.education || "",
+        description: form.industry,
+        top_k: 20,
+      });
+      setCandidates(results.map((r) => ({ ...r, bookmarked: false })));
+    } catch (err) {
+      setError(err.message);
+      setCandidates([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleBookmark = (id) => {
     setCandidates((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, bookmarked: !c.bookmarked } : c)),
+      prev.map((c) => (c.candidate_id === id ? { ...c, bookmarked: !c.bookmarked } : c)),
     );
   };
 
   const displayed = searchQuery
     ? candidates.filter(
         (c) =>
-          c.currentRole.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.domainSkills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase())),
+          (c.full_name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (c.current_position || "").toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : candidates;
 
@@ -315,10 +418,9 @@ export default function CompanyDashboardPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Kandidat" value={mockCandidates.length} icon={Users} color="brand" />
-        <StatCard label="Kluster IT" value={mockCandidates.filter((c) => c.industryCluster === "IT").length} icon={Briefcase} color="green" />
-        <StatCard label="Lowongan Aktif" value={mockJobs.length} icon={Building2} color="amber" />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <StatCard label="Hasil Kandidat" value={candidates.length} icon={Users} color="brand" />
+        <StatCard label="Skor Tertinggi" value={candidates.length ? `${Math.round((candidates[0]?.score_total ?? 0) * 100)}%` : "—"} icon={Briefcase} color="green" />
         <StatCard label="Disimpan" value={bookmarkedCount} icon={BookmarkCheck} color="slate" />
       </div>
 
@@ -332,52 +434,63 @@ export default function CompanyDashboardPage() {
             <p className="text-sm font-semibold text-slate-800">
               {hasSearched
                 ? `Hasil untuk: "${lastRequirement?.title}" (${displayed.length} kandidat)`
-                : `Semua Kandidat Sintetis (${displayed.length})`}
+                : "Isi form di atas untuk mencari kandidat"}
             </p>
             <p className="text-xs text-slate-400">Diurutkan berdasarkan skor kecocokan tertinggi</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Industry filter chips */}
-            {industryClusterOptions.slice(0, 4).map((ind) => (
-              <button
-                key={ind}
-                onClick={() => handleIndustryFilter(ind)}
-                className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
-                  selectedIndustry === ind
-                    ? "border-brand-500 bg-brand-500 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-600"
-                }`}
-              >
-                {ind}
-              </button>
-            ))}
           </div>
         </div>
 
         {/* Search bar */}
-        <div className="relative mb-4">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari berdasarkan peran, ID, atau skill..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200"
-          />
-        </div>
+        {candidates.length > 0 && (
+          <div className="relative mb-4">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Cari berdasarkan nama atau posisi..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200"
+            />
+          </div>
+        )}
 
-        {/* Candidate grid */}
-        {displayed.length === 0 ? (
+        {/* Error */}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <strong>Error:</strong> {error}
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && (
+          <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
+            <Loader2 size={20} className="animate-spin" />
+            <span className="text-sm">Mencari kandidat yang cocok...</span>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!loading && hasSearched && displayed.length === 0 && !error && (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 py-16 text-center">
             <Users size={28} className="text-slate-300" />
             <p className="text-sm font-medium text-slate-500">Tidak ada kandidat yang cocok</p>
-            <p className="text-xs text-slate-400">Coba ubah filter atau persyaratan lowongan</p>
+            <p className="text-xs text-slate-400">Coba ubah persyaratan lowongan</p>
           </div>
-        ) : (
+        )}
+
+        {!loading && !hasSearched && (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 py-16 text-center">
+            <Briefcase size={28} className="text-slate-300" />
+            <p className="text-sm font-medium text-slate-500">Belum ada pencarian</p>
+            <p className="text-xs text-slate-400">Isi form persyaratan lowongan di atas lalu klik "Cari Kandidat"</p>
+          </div>
+        )}
+
+        {/* Candidate grid */}
+        {!loading && displayed.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {displayed.map((candidate) => (
-              <CandidateCard key={candidate.id} candidate={candidate} onBookmark={handleBookmark} />
+              <ApiCandidateCard key={candidate.candidate_id} candidate={candidate} onBookmark={handleBookmark} />
             ))}
           </div>
         )}
